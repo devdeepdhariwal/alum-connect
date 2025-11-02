@@ -139,7 +139,6 @@ export async function POST(request) {
           isUniVerified: true, // University auto-verified
           isActive: true,
           isBlocked: false,
-          emailVerifiedAt: new Date(),
           
           // Faculty-specific fields
           employeeId: getColumnValue(row, ['employeeid', 'employee_id', 'employee id', 'id', 'emp id'])?.toString().toUpperCase(),

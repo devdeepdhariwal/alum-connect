@@ -1,3 +1,4 @@
+// app/api/auth/login/route.js
 import { NextResponse } from 'next/server';
 import connectDB from '../../../../lib/mongoose';
 import { comparePassword, generateToken } from '../../../../lib/auth';
@@ -32,7 +33,7 @@ export async function POST(request) {
       }
     }
 
-    // Single query - discriminator pattern handles role-specific fields automatically
+    // Find user with university details
     const user = await User.findOne({ 
       email: email.toLowerCase() 
     }).populate('university', 'name code isActive');
@@ -76,8 +77,8 @@ export async function POST(request) {
       );
     }
 
-    // Check verification status (skip for admin)
-    if (user.role !== 'admin') {
+    // NEW: Verification checks based on importedFrom
+    if (user.role !== 'admin' && user.role !== 'university') {
       // Check if university is active
       if (user.university && !user.university.isActive) {
         return NextResponse.json(
@@ -90,26 +91,54 @@ export async function POST(request) {
         );
       }
 
-      if (!user.isVerified) {
-        return NextResponse.json(
-          { 
-            error: 'Email not verified',
-            code: 'EMAIL_NOT_VERIFIED',
-            email: user.email
-          },
-          { status: 403 }
-        );
-      }
+      // Determine verification requirements based on import source
+      const isSelfRegistered = !user.importedFrom || user.importedFrom === 'self-registration';
+      const isImported = user.importedFrom === 'excel' || user.importedFrom === 'manual';
 
-      if (!user.isUniVerified) {
-        return NextResponse.json(
-          { 
-            error: 'University verification pending',
-            code: 'UNI_VERIFICATION_PENDING',
-            message: 'Your account is pending university verification. Please contact your institution.'
-          },
-          { status: 403 }
-        );
+      if (isSelfRegistered) {
+        // Self-registered users: Check BOTH email and university verification
+        if (!user.isVerified) {
+          return NextResponse.json(
+            { 
+              error: 'Email not verified',
+              code: 'EMAIL_NOT_VERIFIED',
+              message: 'Please verify your email address to continue. Check your inbox for the verification link.',
+              email: user.email
+            },
+            { status: 403 }
+          );
+        }
+
+        if (!user.isUniVerified) {
+          return NextResponse.json(
+            { 
+              error: 'University verification pending',
+              code: 'UNI_VERIFICATION_PENDING',
+              message: 'Your account is pending university verification. Please contact your institution.'
+            },
+            { status: 403 }
+          );
+        }
+      } else if (isImported) {
+        // Imported users: Only check university verification
+        // Auto-verify email on first login if not already verified
+        if (!user.isVerified) {
+          user.isVerified = true;
+          user.emailVerifiedAt = new Date();
+          await user.save();
+        }
+
+        // Check university verification
+        if (!user.isUniVerified) {
+          return NextResponse.json(
+            { 
+              error: 'University verification pending',
+              code: 'UNI_VERIFICATION_PENDING',
+              message: 'Your account is pending university verification. Please contact your institution.'
+            },
+            { status: 403 }
+          );
+        }
       }
     }
 
@@ -129,14 +158,14 @@ export async function POST(request) {
 
     const refreshTokenPayload = {
       userId: user._id.toString(),
-      tokenVersion: user.tokenVersion, // Include token version for invalidation
+      tokenVersion: user.tokenVersion,
       type: 'refresh'
     };
 
     const accessToken = await generateToken(accessTokenPayload, '15m');
     const refreshToken = await generateToken(refreshTokenPayload, '7d');
 
-    // Build user data response - discriminator automatically includes role-specific fields
+    // Build user data response
     const userData = {
       id: user._id,
       name: user.name,
@@ -146,6 +175,7 @@ export async function POST(request) {
       isVerified: user.isVerified,
       isUniVerified: user.isUniVerified,
       isActive: user.isActive,
+      importedFrom: user.importedFrom, // Include this for frontend reference
       ...(user.role !== 'admin' && user.university && { 
         university: {
           id: user.university._id,
@@ -155,7 +185,7 @@ export async function POST(request) {
       })
     };
 
-    // Add role-specific data (discriminator pattern automatically includes these fields)
+    // Add role-specific data
     if (user.role === 'student') {
       userData.rollNo = user.rollNo;
       userData.department = user.department;

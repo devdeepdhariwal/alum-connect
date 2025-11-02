@@ -139,7 +139,6 @@ export async function POST(request) {
           isUniVerified: true, // University auto-verified
           isActive: true,
           isBlocked: false,
-          emailVerifiedAt: new Date(),
           
           // Student-specific fields
           rollNo: getColumnValue(row, ['rollno', 'roll_no', 'rollnumber', 'roll', 'roll no'])?.toString().toUpperCase(),

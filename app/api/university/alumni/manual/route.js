@@ -91,7 +91,6 @@ export async function POST(request) {
       isUniVerified: true, // University auto-verified
       isActive: true,
       isBlocked: false,
-      emailVerifiedAt: new Date(),
       
       // Alumni-specific fields
       rollNo: alumniData.rollNo?.toUpperCase().trim() || undefined,

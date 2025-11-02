@@ -53,20 +53,32 @@ const userSchema = new mongoose.Schema({
   // ============================================
   // VERIFICATION STATUS
   // ============================================
-  isVerified: {
-    type: Boolean,
-    default: function() {
-      return this.role === 'admin' ? true : false;
-    },
-    required: true
+ // models/User.js - Update the isVerified default
+isVerified: {
+  type: Boolean,
+  default: function() {
+    // Admin is always verified
+    if (this.role === 'admin') return true;
+    // Imported users (excel/manual) are pre-verified
+    if (this.importedFrom === 'excel' || this.importedFrom === 'manual') return true;
+    // Self-registered users need email verification
+    return false;
   },
-  isUniVerified: {
-    type: Boolean,
-    default: function() {
-      return this.role === 'admin' || this.role === 'university' ? true : false;
-    },
-    required: true
+  required: true
+},
+isUniVerified: {
+  type: Boolean,
+  default: function() {
+    // Admin and university roles don't need university verification
+    if (this.role === 'admin' || this.role === 'university') return true;
+    // Imported users are pre-verified by university
+    if (this.importedFrom === 'excel' || this.importedFrom === 'manual') return true;
+    // Self-registered users need university verification
+    return false;
   },
+  required: true
+},
+
   
   // ============================================
   // STATUS FIELDS

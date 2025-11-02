@@ -95,7 +95,6 @@ export async function POST(request) {
       isUniVerified: true, // University auto-verified
       isActive: true,
       isBlocked: false,
-      emailVerifiedAt: new Date(),
       
       // Faculty-specific fields
       employeeId: facultyData.employeeId?.toUpperCase().trim() || undefined,
