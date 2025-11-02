@@ -123,46 +123,39 @@ export default function FacultySignup() {
   };
 
   return (
-    <div 
-      className="min-h-screen bg-gradient-to-br from-emerald-600 via-green-600 to-emerald-800 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8"
-      style={{
-        backgroundImage: `
-          radial-gradient(circle at 25% 25%, rgba(255,255,255,0.1) 0%, transparent 50%),
-          radial-gradient(circle at 75% 75%, rgba(255,255,255,0.05) 0%, transparent 50%),
-          linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.02) 50%, transparent 60%)
-        `
-      }}
-    >
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-white/5 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-white/5 rounded-full blur-3xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute top-1/3 left-2/3 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-white/3 rounded-full blur-3xl animate-pulse animation-delay-4000"></div>
+    <div className="min-h-screen bg-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Animated Background - Same as Login Page */}
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+        <div className="absolute top-0 left-0 w-96 h-96 bg-green-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
+        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
+        <div className="absolute bottom-0 left-1/2 w-96 h-96 bg-teal-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
       </div>
 
       {/* Main Content */}
       <div className="relative w-full max-w-lg space-y-8 z-10">
         {/* Logo & Branding */}
         <div className="text-center">
-          <div className="flex justify-center">
-            <div className="bg-white/10 backdrop-blur-sm rounded-full p-4 border border-white/20 shadow-2xl">
-              <AcademicCapIcon className="h-12 w-12 text-white" />
+          <Link href="/" className="inline-block">
+            <div className="flex justify-center mb-6">
+              <div className="bg-gradient-to-br from-green-600 to-emerald-600 rounded-full p-4 border-4 border-white shadow-2xl hover:scale-105 transition-transform duration-300">
+                <AcademicCapIcon className="h-12 w-12 text-white" />
+              </div>
             </div>
-          </div>
-          <h2 className="mt-6 text-3xl font-bold text-white">
+          </Link>
+          <h2 className="text-4xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
             Shape the Future
           </h2>
-          <p className="mt-2 text-lg text-emerald-100">
+          <p className="mt-3 text-lg text-gray-600">
             Join as faculty to mentor students and connect with the academic community
           </p>
         </div>
 
         {/* Registration Form */}
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20 p-8">
+        <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 p-8">
           {errors.submit && (
-            <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center">
+            <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl flex items-center animate-fade-in">
               <ExclamationCircleIcon className="h-5 w-5 text-red-500 mr-3 flex-shrink-0" />
-              <span>{errors.submit}</span>
+              <span className="text-sm font-medium">{errors.submit}</span>
             </div>
           )}
 
@@ -171,7 +164,7 @@ export default function FacultySignup() {
             <div className="space-y-4">
               <div className="border-b border-gray-200 pb-2">
                 <h3 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <UserIcon className="h-5 w-5 text-emerald-600 mr-2" />
+                  <UserIcon className="h-5 w-5 text-green-600 mr-2" />
                   Personal Information
                 </h3>
               </div>
@@ -194,7 +187,7 @@ export default function FacultySignup() {
                     onChange={handleChange}
                     error={errors.name}
                     placeholder="Enter your full name"
-                    className="pl-10 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                    className="pl-10 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                   />
                 </div>
               </div>
@@ -217,7 +210,7 @@ export default function FacultySignup() {
                     onChange={handleChange}
                     error={errors.email}
                     placeholder="Enter your institutional email"
-                    className="pl-10 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                    className="pl-10 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                   />
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
@@ -230,7 +223,7 @@ export default function FacultySignup() {
             <div className="space-y-4">
               <div className="border-b border-gray-200 pb-2">
                 <h3 className="text-lg font-semibold text-gray-900 flex items-center">
-                  <BuildingOfficeIcon className="h-5 w-5 text-green-600 mr-2" />
+                  <BuildingOfficeIcon className="h-5 w-5 text-emerald-600 mr-2" />
                   Academic Information
                 </h3>
               </div>
@@ -251,7 +244,7 @@ export default function FacultySignup() {
                     value={formData.university}
                     onChange={handleChange}
                     error={errors.university}
-                    className="pl-10 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                    className="pl-10 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                   >
                     <option value="">Select your university</option>
                     {universities.map((uni) => (
@@ -281,7 +274,7 @@ export default function FacultySignup() {
                     onChange={handleChange}
                     error={errors.department}
                     placeholder="e.g., Computer Science & Engineering"
-                    className="pl-10 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                    className="pl-10 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                   />
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
@@ -318,12 +311,12 @@ export default function FacultySignup() {
                       onChange={handleChange}
                       error={errors.password}
                       placeholder="Create a password"
-                      className="pl-10 pr-12 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                      className="pl-10 pr-12 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
                     >
                       {showPassword ? (
                         <EyeSlashIcon className="h-5 w-5" />
@@ -355,12 +348,12 @@ export default function FacultySignup() {
                       onChange={handleChange}
                       error={errors.confirmPassword}
                       placeholder="Confirm your password"
-                      className="pl-10 pr-12 h-12 border-gray-200 focus:ring-emerald-500 focus:border-emerald-500 text-gray-900"
+                      className="pl-10 pr-12 h-12 border-gray-200 focus:ring-green-500 focus:border-green-500 text-gray-900 rounded-xl"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
                     >
                       {showConfirmPassword ? (
                         <EyeSlashIcon className="h-5 w-5" />
@@ -374,26 +367,26 @@ export default function FacultySignup() {
             </div>
 
             {/* Faculty Benefits Card */}
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-              <h4 className="text-sm font-semibold text-green-900 mb-2 flex items-center">
-                <CheckCircleIcon className="h-4 w-4 text-green-600 mr-2" />
+            <div className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-xl p-4">
+              <h4 className="text-sm font-semibold text-green-900 mb-3 flex items-center">
+                <CheckCircleIcon className="h-5 w-5 text-green-600 mr-2" />
                 As a faculty member, you can:
               </h4>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="flex items-center text-xs text-green-800">
-                  <UsersIcon className="h-3 w-3 text-green-600 mr-2 flex-shrink-0" />
+                  <UsersIcon className="h-4 w-4 text-green-600 mr-2 flex-shrink-0" />
                   Mentor current students
                 </div>
                 <div className="flex items-center text-xs text-green-800">
-                  <BeakerIcon className="h-3 w-3 text-green-600 mr-2 flex-shrink-0" />
+                  <BeakerIcon className="h-4 w-4 text-green-600 mr-2 flex-shrink-0" />
                   Share research opportunities
                 </div>
                 <div className="flex items-center text-xs text-green-800">
-                  <AcademicCapIcon className="h-3 w-3 text-green-600 mr-2 flex-shrink-0" />
+                  <AcademicCapIcon className="h-4 w-4 text-green-600 mr-2 flex-shrink-0" />
                   Connect with alumni
                 </div>
                 <div className="flex items-center text-xs text-green-800">
-                  <BookOpenIcon className="h-3 w-3 text-green-600 mr-2 flex-shrink-0" />
+                  <BookOpenIcon className="h-4 w-4 text-green-600 mr-2 flex-shrink-0" />
                   Access academic resources
                 </div>
               </div>
@@ -402,7 +395,7 @@ export default function FacultySignup() {
             {/* Submit Button */}
             <Button
               type="submit"
-              className="w-full h-12 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]"
+              className="w-full h-12 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]"
               loading={loading}
               disabled={loading}
             >
@@ -435,7 +428,7 @@ export default function FacultySignup() {
           <div className="text-center">
             <Link
               href="/auth/login"
-              className="inline-flex items-center justify-center w-full px-4 py-3 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-all duration-200"
+              className="inline-flex items-center justify-center w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-gradient-to-r from-gray-50 to-white hover:from-gray-100 hover:to-gray-50 hover:border-green-300 transition-all duration-200"
             >
               Sign in to existing account
             </Link>
@@ -443,22 +436,22 @@ export default function FacultySignup() {
 
           {/* Other Signup Options */}
           <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600 mb-3">
+            <p className="text-sm text-gray-600 mb-3 font-medium">
               Or create a different account type:
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <Link
                 href="/auth/signup/student"
-                className="flex items-center justify-center px-3 py-2 border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 transition-all duration-200"
+                className="group flex items-center justify-center px-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-semibold text-gray-700 bg-gradient-to-br from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 hover:border-blue-300 transition-all duration-200"
               >
-                <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full mr-2 group-hover:scale-125 transition-transform"></div>
                 Student
               </Link>
               <Link
                 href="/auth/signup/alumni"
-                className="flex items-center justify-center px-3 py-2 border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 transition-all duration-200"
+                className="group flex items-center justify-center px-3 py-2 border-2 border-gray-200 rounded-xl text-xs font-semibold text-gray-700 bg-gradient-to-br from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 hover:border-purple-300 transition-all duration-200"
               >
-                <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
+                <div className="w-2 h-2 bg-purple-500 rounded-full mr-2 group-hover:scale-125 transition-transform"></div>
                 Alumni
               </Link>
             </div>
@@ -467,18 +460,55 @@ export default function FacultySignup() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-sm text-emerald-100">
+          <p className="text-sm text-gray-600">
             By creating an account, you agree to our{' '}
-            <Link href="/terms" className="underline hover:text-white transition-colors">
+            <Link href="/terms" className="text-green-600 hover:text-green-700 font-medium underline underline-offset-2 transition-colors">
               Terms of Service
             </Link>{' '}
             and{' '}
-            <Link href="/privacy" className="underline hover:text-white transition-colors">
+            <Link href="/privacy" className="text-green-600 hover:text-green-700 font-medium underline underline-offset-2 transition-colors">
               Privacy Policy
             </Link>
           </p>
         </div>
       </div>
+
+      {/* Custom Animations */}
+      <style jsx global>{`
+        @keyframes blob {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          25% { transform: translate(20px, -50px) scale(1.1); }
+          50% { transform: translate(-20px, 20px) scale(0.9); }
+          75% { transform: translate(50px, 50px) scale(1.05); }
+        }
+
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+
+        .animation-delay-4000 {
+          animation-delay: 4s;
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.5s ease-out;
+        }
+      `}</style>
     </div>
   );
 }

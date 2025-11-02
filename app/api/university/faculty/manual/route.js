@@ -3,7 +3,7 @@ import connectDB from '../../../../../lib/mongoose';
 import Faculty from '../../../../../models/Faculty';
 import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
 import { sendFacultyWelcomeEmail } from '../../../../../lib/email';
-
+import { generateFacultyPassword } from '../../../../../lib/passwordGenerator';
 
 export async function POST(request) {
   try {
@@ -48,7 +48,7 @@ export async function POST(request) {
       );
     }
 
-    // Check if faculty already exists (in unified User collection)
+    // Check if faculty already exists
     const existingFaculty = await Faculty.findOne({
       email: facultyData.email.toLowerCase(),
       university: user.university,
@@ -78,20 +78,28 @@ export async function POST(request) {
       }
     }
 
-    // Generate default password for manually added faculty
-    const defaultPassword = await hashPassword('AlumConnect@2024');
+    // ✅ Generate unique password for this faculty
+    const plainPassword = generateFacultyPassword(
+      facultyData.name,
+      facultyData.department,
+      facultyData.employeeId || undefined
+    );
+    console.log('Generated password for faculty:', plainPassword);
+
+    // ✅ Hash the password for database storage
+    const hashedPassword = await hashPassword(plainPassword);
 
     // Create new faculty using discriminator model
     const newFaculty = new Faculty({
       // Base User fields (required)
       name: facultyData.name.trim(),
       email: facultyData.email.toLowerCase().trim(),
-      password: defaultPassword, // Required by User model
-      role: 'faculty', // Required for discriminator
+      password: hashedPassword, // ✅ Store hashed password
+      role: 'faculty',
       university: user.university,
       
       // Verification fields (manually added faculty are pre-verified)
-      isVerified: false, // Email auto-verified
+      isVerified: false, // Will be set to true on first login
       isUniVerified: true, // University auto-verified
       isActive: true,
       isBlocked: false,
@@ -140,19 +148,19 @@ export async function POST(request) {
     await newFaculty.save();
     console.log('Faculty saved to database:', newFaculty._id);
 
-    // Send welcome email to faculty
+    // ✅ Send welcome email with PLAIN password
     try {
       const emailResult = await sendFacultyWelcomeEmail(
         newFaculty.email,
         newFaculty.name,
         newFaculty.department,
         newFaculty.designation,
-        user.universityName || 'Your University'
+        user.universityName || 'Your University',
+        plainPassword // ✅ Send plain password
       );
       
       if (emailResult && emailResult.success) {
         console.log('Welcome email sent successfully to:', newFaculty.email);
-        // Mark email as sent using instance method
         await newFaculty.markEmailSent();
       } else {
         console.error('Failed to send welcome email:', emailResult?.error);
@@ -178,13 +186,14 @@ export async function POST(request) {
         isUniVerified: newFaculty.isUniVerified,
         isActive: newFaculty.isActive,
         createdAt: newFaculty.createdAt
-      }
+      },
+      // Include generated password in response for admin reference
+      temporaryPassword: plainPassword
     }, { status: 201 });
 
   } catch (error) {
     console.error('Manual faculty add error:', error);
     
-    // Handle duplicate key errors
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern)[0];
       return NextResponse.json(
@@ -193,7 +202,6 @@ export async function POST(request) {
       );
     }
     
-    // Handle validation errors
     if (error.name === 'ValidationError') {
       const validationErrors = Object.values(error.errors).map(err => err.message);
       return NextResponse.json(

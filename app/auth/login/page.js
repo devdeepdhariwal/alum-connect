@@ -3,9 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { 
-  EyeIcon, 
-  EyeSlashIcon, 
+import {
+  EyeIcon,
+  EyeSlashIcon,
   AcademicCapIcon,
   UserIcon,
   KeyIcon,
@@ -20,7 +20,7 @@ export default function Login() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect');
   const message = searchParams.get('message');
-  
+
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -31,7 +31,6 @@ export default function Login() {
     rememberMe: false
   });
 
-  // Handle success messages
   useEffect(() => {
     if (message === 'verification-success') {
       setSuccessMessage('Email verified successfully! You can now log in.');
@@ -40,12 +39,11 @@ export default function Login() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({ 
-      ...prev, 
-      [name]: type === 'checkbox' ? checked : value 
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
     }));
-    
-    // Clear field error when user starts typing
+
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
     }
@@ -70,9 +68,9 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!validateForm()) return;
-    
+
     setLoading(true);
     setErrors({});
     setSuccessMessage('');
@@ -80,7 +78,7 @@ export default function Login() {
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
@@ -94,19 +92,19 @@ export default function Login() {
 
       if (response.ok) {
         const redirectUrl = redirect || data.redirectUrl || `/dashboard/${data.user.role}`;
-        
+
         setTimeout(() => {
           window.location.href = redirectUrl;
         }, 100);
       } else {
         if (data.code === 'EMAIL_NOT_VERIFIED') {
-          setErrors({ 
+          setErrors({
             submit: `${data.error}. Check your email for verification instructions.`,
             showResendOTP: true,
             email: data.email
           });
         } else if (data.code === 'UNI_VERIFICATION_PENDING') {
-          setErrors({ 
+          setErrors({
             submit: data.message || data.error,
             isPending: true
           });
@@ -143,61 +141,56 @@ export default function Login() {
   };
 
   return (
-    <div 
-      className="min-h-screen bg-gradient-to-br from-blue-600 via-purple-600 to-blue-800 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8"
-      style={{
-        backgroundImage: `
-          radial-gradient(circle at 25% 25%, rgba(255,255,255,0.1) 0%, transparent 50%),
-          radial-gradient(circle at 75% 75%, rgba(255,255,255,0.05) 0%, transparent 50%),
-          linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.02) 50%, transparent 60%)
-        `
-      }}
-    >
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-white/5 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-white/5 rounded-full blur-3xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-white/3 rounded-full blur-3xl animate-pulse animation-delay-4000"></div>
+    <div className="min-h-screen bg-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Animated Background - Same as Homepage */}
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+        <div className="absolute top-0 left-0 w-96 h-96 bg-blue-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
+        <div className="absolute top-0 right-0 w-96 h-96 bg-purple-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
+        <div className="absolute bottom-0 left-1/2 w-96 h-96 bg-pink-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000"></div>
       </div>
 
       {/* Main Content */}
       <div className="relative w-full max-w-md space-y-8 z-10">
         {/* Logo & Branding */}
         <div className="text-center">
-          <div className="flex justify-center">
-            <div className="bg-white/10 backdrop-blur-sm rounded-full p-4 border border-white/20 shadow-2xl">
-              <AcademicCapIcon className="h-12 w-12 text-white" />
+          <Link href="/" className="inline-block">
+            <div className="flex justify-center mb-6">
+              <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-full p-4 border-4 border-white shadow-2xl hover:scale-105 transition-transform duration-300">
+                <AcademicCapIcon className="h-12 w-12 text-white" />
+              </div>
             </div>
-          </div>
-          <h2 className="mt-6 text-3xl font-bold text-white">
+          </Link>
+          <h2 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
             Welcome Back
           </h2>
-          <p className="mt-2 text-lg text-blue-100">
-            Sign in to your Alumni Platform account
+          <p className="mt-3 text-lg text-gray-600">
+            Sign in to your AlumConnect account
           </p>
         </div>
 
+
+
         {/* Login Form */}
-        <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl border border-white/20 p-8">
+        <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 p-8 backdrop-blur-sm">
           {successMessage && (
-            <div className="mb-6 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg flex items-center">
+            <div className="mb-6 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-xl flex items-center animate-fade-in">
               <CheckCircleIcon className="h-5 w-5 text-green-500 mr-3 flex-shrink-0" />
-              <span>{successMessage}</span>
+              <span className="text-sm font-medium">{successMessage}</span>
             </div>
           )}
 
           {errors.submit && (
-            <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
+            <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl animate-fade-in">
               <div className="flex items-center">
                 <ExclamationCircleIcon className="h-5 w-5 text-red-500 mr-3 flex-shrink-0" />
-                <span>{errors.submit}</span>
+                <span className="text-sm font-medium">{errors.submit}</span>
               </div>
               {errors.showResendOTP && (
                 <div className="mt-3 ml-8">
                   <button
                     type="button"
                     onClick={handleResendOTP}
-                    className="text-blue-600 hover:text-blue-500 font-medium text-sm underline decoration-2 underline-offset-2"
+                    className="text-blue-600 hover:text-blue-700 font-semibold text-sm underline decoration-2 underline-offset-2 transition-colors"
                   >
                     Resend verification email
                   </button>
@@ -226,7 +219,7 @@ export default function Login() {
                   onChange={handleChange}
                   error={errors.email}
                   placeholder="Enter your email address"
-                  className="pl-10 h-12 border-gray-200 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                  className="pl-10 h-12 border-gray-200 focus:ring-blue-500 focus:border-blue-500 text-gray-900 rounded-xl"
                 />
               </div>
             </div>
@@ -250,7 +243,7 @@ export default function Login() {
                   onChange={handleChange}
                   error={errors.password}
                   placeholder="Enter your password"
-                  className="pl-10 pr-12 h-12 border-gray-200 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                  className="pl-10 pr-12 h-12 border-gray-200 focus:ring-blue-500 focus:border-blue-500 text-gray-900 rounded-xl"
                 />
                 <button
                   type="button"
@@ -284,7 +277,7 @@ export default function Login() {
 
               <Link
                 href="/auth/forgot-password"
-                className="text-sm font-semibold text-blue-600 hover:text-blue-500 transition-colors"
+                className="text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors"
               >
                 Forgot password?
               </Link>
@@ -293,7 +286,7 @@ export default function Login() {
             {/* Sign In Button */}
             <Button
               type="submit"
-              className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]"
+              className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02]"
               loading={loading}
               disabled={loading}
             >
@@ -316,7 +309,7 @@ export default function Login() {
               </div>
               <div className="relative flex justify-center text-sm">
                 <span className="px-4 bg-white text-gray-500 font-medium">
-                  New to the platform?
+                  New to AlumConnect?
                 </span>
               </div>
             </div>
@@ -327,32 +320,32 @@ export default function Login() {
             <p className="text-center text-sm text-gray-600 font-medium">
               Create your account as:
             </p>
-            <div className="grid grid-cols-1 gap-2">
+            <div className="grid grid-cols-1 gap-3">
               <Link
                 href="/auth/signup/student"
-                className="flex items-center justify-center px-4 py-3 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-all duration-200 group"
+                className="group flex items-center justify-center px-4 py-3 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-gradient-to-r from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 hover:border-blue-300 transition-all duration-200"
               >
                 <div className="flex items-center">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full mr-3 group-hover:bg-blue-600 transition-colors"></div>
+                  <div className="w-2.5 h-2.5 bg-blue-500 rounded-full mr-3 group-hover:scale-125 transition-transform"></div>
                   Student Account
                 </div>
               </Link>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <Link
                   href="/auth/signup/faculty"
-                  className="flex items-center justify-center px-4 py-3 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-all duration-200 group"
+                  className="group flex items-center justify-center px-4 py-3 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-gradient-to-br from-green-50 to-emerald-50 hover:from-green-100 hover:to-emerald-100 hover:border-green-300 transition-all duration-200"
                 >
                   <div className="flex items-center">
-                    <div className="w-2 h-2 bg-green-500 rounded-full mr-2 group-hover:bg-green-600 transition-colors"></div>
+                    <div className="w-2.5 h-2.5 bg-green-500 rounded-full mr-2 group-hover:scale-125 transition-transform"></div>
                     Faculty
                   </div>
                 </Link>
                 <Link
                   href="/auth/signup/alumni"
-                  className="flex items-center justify-center px-4 py-3 border border-gray-200 rounded-lg text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-all duration-200 group"
+                  className="group flex items-center justify-center px-4 py-3 border-2 border-gray-200 rounded-xl text-sm font-semibold text-gray-700 bg-gradient-to-br from-purple-50 to-pink-50 hover:from-purple-100 hover:to-pink-100 hover:border-purple-300 transition-all duration-200"
                 >
                   <div className="flex items-center">
-                    <div className="w-2 h-2 bg-purple-500 rounded-full mr-2 group-hover:bg-purple-600 transition-colors"></div>
+                    <div className="w-2.5 h-2.5 bg-purple-500 rounded-full mr-2 group-hover:scale-125 transition-transform"></div>
                     Alumni
                   </div>
                 </Link>
@@ -363,18 +356,55 @@ export default function Login() {
 
         {/* Footer */}
         <div className="text-center">
-          <p className="text-sm text-blue-100">
+          <p className="text-sm text-gray-600">
             By signing in, you agree to our{' '}
-            <Link href="/terms" className="underline hover:text-white transition-colors">
+            <Link href="/terms" className="text-blue-600 hover:text-blue-700 font-medium underline underline-offset-2 transition-colors">
               Terms of Service
             </Link>{' '}
             and{' '}
-            <Link href="/privacy" className="underline hover:text-white transition-colors">
+            <Link href="/privacy" className="text-blue-600 hover:text-blue-700 font-medium underline underline-offset-2 transition-colors">
               Privacy Policy
             </Link>
           </p>
         </div>
       </div>
+
+      {/* Custom Animations */}
+      <style jsx global>{`
+        @keyframes blob {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          25% { transform: translate(20px, -50px) scale(1.1); }
+          50% { transform: translate(-20px, 20px) scale(0.9); }
+          75% { transform: translate(50px, 50px) scale(1.05); }
+        }
+
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+
+        .animation-delay-4000 {
+          animation-delay: 4s;
+        }
+
+        .animate-fade-in {
+          animation: fade-in 0.5s ease-out;
+        }
+      `}</style>
     </div>
   );
 }

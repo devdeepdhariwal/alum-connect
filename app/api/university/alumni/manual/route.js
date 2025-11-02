@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../../../lib/mongoose';
 import Alumni from '../../../../../models/Alumni';
-import { getUserFromToken } from '../../../../../lib/auth';
+import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
 import { sendAlumniWelcomeEmail } from '../../../../../lib/email';
-import { hashPassword } from '../../../../../lib/auth';
-
+import { generateAlumniPassword } from '../../../../../lib/passwordGenerator';
 
 export async function POST(request) {
   try {
@@ -51,7 +50,7 @@ export async function POST(request) {
 
     // Validate pass out year
     const currentYear = new Date().getFullYear();
-    const passOutYear = parseInt(alumniData.passOutYear || alumniData.graduationYear); // Support both field names
+    const passOutYear = parseInt(alumniData.passOutYear || alumniData.graduationYear);
     
     if (passOutYear > currentYear || passOutYear < 1950) {
       return NextResponse.json(
@@ -60,7 +59,7 @@ export async function POST(request) {
       );
     }
 
-    // Check if alumni already exists (in unified User collection)
+    // Check if alumni already exists
     const existingAlumni = await Alumni.findOne({
       email: alumniData.email.toLowerCase(),
       university: user.university,
@@ -74,20 +73,27 @@ export async function POST(request) {
       );
     }
 
-    // Generate default password for manually added alumni
-    const defaultPassword = await hashPassword('AlumConnect@2024');
+    // ✅ Generate unique password for this alumni
+    const plainPassword = generateAlumniPassword(
+      alumniData.name,
+      passOutYear
+    );
+    console.log('Generated password for alumni:', plainPassword);
+
+    // ✅ Hash the password for database storage
+    const hashedPassword = await hashPassword(plainPassword);
 
     // Create new alumni using discriminator model
     const newAlumni = new Alumni({
       // Base User fields (required)
       name: alumniData.name.trim(),
       email: alumniData.email.toLowerCase().trim(),
-      password: defaultPassword, // Required by User model
-      role: 'alumni', // Required for discriminator
+      password: hashedPassword, // ✅ Store hashed password
+      role: 'alumni',
       university: user.university,
       
       // Verification fields (manually added alumni are pre-verified)
-      isVerified: false, // Email auto-verified
+      isVerified: false, // Will be set to true on first login
       isUniVerified: true, // University auto-verified
       isActive: true,
       isBlocked: false,
@@ -134,19 +140,19 @@ export async function POST(request) {
     await newAlumni.save();
     console.log('Alumni saved to database:', newAlumni._id);
 
-    // Send welcome email to alumni
+    // ✅ Send welcome email with PLAIN password
     try {
       const emailResult = await sendAlumniWelcomeEmail(
         newAlumni.email,
         newAlumni.name,
         newAlumni.department,
         newAlumni.passOutYear,
-        user.universityName || 'Your University'
+        user.universityName || 'Your University',
+        plainPassword // ✅ Send plain password
       );
       
       if (emailResult && emailResult.success) {
         console.log('Welcome email sent successfully to:', newAlumni.email);
-        // Mark email as sent using instance method
         await newAlumni.markEmailSent();
       } else {
         console.error('Failed to send welcome email:', emailResult?.error);
@@ -172,13 +178,14 @@ export async function POST(request) {
         isUniVerified: newAlumni.isUniVerified,
         isActive: newAlumni.isActive,
         createdAt: newAlumni.createdAt
-      }
+      },
+      // Include generated password in response for admin reference
+      temporaryPassword: plainPassword
     }, { status: 201 });
 
   } catch (error) {
     console.error('Manual alumni add error:', error);
     
-    // Handle duplicate key errors
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern)[0];
       return NextResponse.json(
@@ -187,7 +194,6 @@ export async function POST(request) {
       );
     }
     
-    // Handle validation errors
     if (error.name === 'ValidationError') {
       const validationErrors = Object.values(error.errors).map(err => err.message);
       return NextResponse.json(

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import connectDB from '../../../../../lib/mongoose';
 import Alumni from '../../../../../models/Alumni';
-import { getUserFromToken } from '../../../../../lib/auth';
-import { sendAlumniWelcomeEmail, hashPassword } from '../../../../../lib/email';
+import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
+import { sendAlumniWelcomeEmail } from '../../../../../lib/email';
+import { generateAlumniPassword } from '../../../../../lib/passwordGenerator';
 import * as XLSX from 'xlsx';
-
 
 export async function POST(request) {
   try {
@@ -114,36 +114,56 @@ export async function POST(request) {
 
     // Process data
     const alumniToImport = [];
+    const passwordMap = new Map(); // ✅ Store plain passwords for email
     const errors = [];
     const duplicateEmails = [];
-    
-    // Generate a default password for imported alumni
-    const defaultPassword = await hashPassword('AlumConnect@2024'); // You can customize this
 
     for (let i = 0; i < jsonData.length; i++) {
       const row = jsonData[i];
       const rowNumber = i + 2; // Excel/CSV row number (accounting for header)
 
       try {
+        // Get alumni details first
+        const alumniName = getColumnValue(row, ['name', 'full name', 'alumni name']);
+        const alumniEmail = getColumnValue(row, ['email', 'email address', 'mail'])?.toLowerCase();
+        const alumniDepartment = getColumnValue(row, ['department', 'dept', 'branch']);
+        const alumniPassOutYear = parseInt(getColumnValue(row, ['graduationyear', 'graduation_year', 'graduation year', 'passout year', 'passoutyear', 'year'])) || new Date().getFullYear() - 1;
+
+        // Validate required fields before generating password
+        if (!alumniName || !alumniEmail || !alumniDepartment || !alumniPassOutYear) {
+          console.log(`Row ${rowNumber} missing required fields`);
+          errors.push(`Row ${rowNumber}: Missing required fields (name: ${alumniName || 'missing'}, email: ${alumniEmail || 'missing'}, department: ${alumniDepartment || 'missing'}, pass out year: ${alumniPassOutYear || 'missing'})`);
+          continue;
+        }
+
+        // ✅ Generate unique password for this alumni
+        const plainPassword = generateAlumniPassword(alumniName, alumniPassOutYear);
+        
+        // ✅ Hash password for database
+        const hashedPassword = await hashPassword(plainPassword);
+        
+        // ✅ Store plain password for email sending
+        passwordMap.set(alumniEmail, plainPassword);
+
         // Map columns (case-insensitive and flexible)
         const alumniData = {
           // Base User fields
-          name: getColumnValue(row, ['name', 'full name', 'alumni name']),
-          email: getColumnValue(row, ['email', 'email address', 'mail'])?.toLowerCase(),
-          password: defaultPassword, // Required by User model
-          role: 'alumni', // Required by discriminator
+          name: alumniName,
+          email: alumniEmail,
+          password: hashedPassword, // ✅ Store hashed password
+          role: 'alumni',
           university: user.university,
           
           // Verification fields (imported alumni are pre-verified)
-          isVerified: false, // Email verified automatically
+          isVerified: false, // Will be set to true on first login
           isUniVerified: true, // University verified automatically
           isActive: true,
           isBlocked: false,
           
           // Alumni-specific fields
           rollNo: getColumnValue(row, ['rollno', 'roll_no', 'roll number', 'roll', 'student id'])?.toString().toUpperCase(),
-          department: getColumnValue(row, ['department', 'dept', 'branch']),
-          passOutYear: parseInt(getColumnValue(row, ['graduationyear', 'graduation_year', 'graduation year', 'passout year', 'passoutyear', 'year'])) || new Date().getFullYear() - 1,
+          department: alumniDepartment,
+          passOutYear: alumniPassOutYear,
           
           // Contact info
           phone: getColumnValue(row, ['phone', 'mobile', 'contact']),
@@ -161,14 +181,14 @@ export async function POST(request) {
           
           // Professional info
           linkedinProfile: getColumnValue(row, ['linkedin', 'linkedinprofile', 'linkedin_profile', 'linkedin profile']),
-          skills: getColumnValue(row, ['skills'])?.split(',').map(s => s.trim()) || [],
-          achievements: getColumnValue(row, ['achievements'])?.split(',').map(a => a.trim()) || [],
+          skills: getColumnValue(row, ['skills'])?.split(',').map(s => s.trim()).filter(s => s) || [],
+          achievements: getColumnValue(row, ['achievements'])?.split(',').map(a => a.trim()).filter(a => a) || [],
           
           // Mentorship
           mentorshipAvailable: getColumnValue(row, ['mentorship', 'mentor', 'mentorshipavailable']) === 'Yes' || 
                                 getColumnValue(row, ['mentorship', 'mentor', 'mentorshipavailable']) === 'TRUE' || 
                                 getColumnValue(row, ['mentorship', 'mentor', 'mentorshipavailable']) === '1',
-          mentorshipAreas: getColumnValue(row, ['mentorshipareas', 'mentorship_areas'])?.split(',').map(a => a.trim()) || [],
+          mentorshipAreas: getColumnValue(row, ['mentorshipareas', 'mentorship_areas'])?.split(',').map(a => a.trim()).filter(a => a) || [],
           
           // Import tracking
           importedFrom: 'excel',
@@ -211,15 +231,9 @@ export async function POST(request) {
           name: alumniData.name,
           email: alumniData.email,
           department: alumniData.department,
-          passOutYear: alumniData.passOutYear
+          passOutYear: alumniData.passOutYear,
+          password: plainPassword // Log for debugging
         });
-
-        // Validate required fields
-        if (!alumniData.name || !alumniData.email || !alumniData.department || !alumniData.passOutYear) {
-          console.log(`Row ${rowNumber} missing required fields`);
-          errors.push(`Row ${rowNumber}: Missing required fields (name: ${alumniData.name || 'missing'}, email: ${alumniData.email || 'missing'}, department: ${alumniData.department || 'missing'}, pass out year: ${alumniData.passOutYear || 'missing'})`);
-          continue;
-        }
 
         // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -242,7 +256,7 @@ export async function POST(request) {
           continue;
         }
 
-        // Check if alumni already exists in database (using unified User collection)
+        // Check if alumni already exists in database
         const existingAlumni = await Alumni.findOne({
           email: alumniData.email,
           university: user.university,
@@ -273,7 +287,7 @@ export async function POST(request) {
             validAlumni: alumniToImport.length,
             errorCount: errors.length
           },
-          errors: errors.slice(0, 10) // Show first 10 errors
+          errors: errors.slice(0, 10)
         },
         { status: 400 }
       );
@@ -284,15 +298,19 @@ export async function POST(request) {
     const importedAlumni = await Alumni.insertMany(alumniToImport);
     console.log(`Successfully imported ${importedAlumni.length} alumni`);
 
-    // Send welcome emails to all imported alumni
+    // ✅ Send welcome emails with PLAIN passwords
     const emailPromises = importedAlumni.map(async (alumni) => {
       try {
+        // ✅ Get plain password from map
+        const plainPassword = passwordMap.get(alumni.email);
+        
         const emailResult = await sendAlumniWelcomeEmail(
           alumni.email,
           alumni.name,
           alumni.department,
           alumni.passOutYear,
-          user.universityName || 'Your University'
+          user.universityName || 'Your University',
+          plainPassword // ✅ Send plain password
         );
         
         // Mark email as sent
@@ -319,7 +337,7 @@ export async function POST(request) {
         errors: errors.length,
         emailsSent,
         emailErrors: emailResults.filter(r => !r.success).length,
-        defaultPassword: 'AlumConnect@2024' // Inform admin about default password
+        passwordFormat: 'FirstName@GradYear (e.g., John@2020)' // ✅ Inform admin
       },
       importedAlumni: importedAlumni.map(a => ({
         id: a._id,
@@ -349,7 +367,6 @@ export async function POST(request) {
     );
   }
 }
-
 
 // Helper function to get column value (case-insensitive and flexible)
 function getColumnValue(row, columnNames) {

@@ -3,6 +3,7 @@ import connectDB from '../../../../../lib/mongoose';
 import Student from '../../../../../models/Student';
 import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
 import { sendStudentWelcomeEmail } from '../../../../../lib/email';
+import { generateStudentPassword } from '../../../../../lib/passwordGenerator';
 
 
 export async function POST(request) {
@@ -62,7 +63,7 @@ export async function POST(request) {
       );
     }
 
-    // Check if student already exists (in unified User collection)
+    // Check if student already exists
     const existingStudent = await Student.findOne({
       $or: [
         { email: studentData.email.toLowerCase(), university: user.university },
@@ -78,21 +79,28 @@ export async function POST(request) {
       );
     }
 
-    // Generate default password for manually added student
-    const defaultPassword = await hashPassword('AlumConnect@2024');
+    // ✅ Generate password using password generator
+    const plainPassword = generateStudentPassword(
+      studentData.name,
+      studentData.rollNo.toUpperCase().trim()
+    );
+    console.log('Generated password for student:', plainPassword);
+
+    // Hash the password for database storage
+    const hashedPassword = await hashPassword(plainPassword);
 
     // Create new student using discriminator model
     const newStudent = new Student({
       // Base User fields (required)
       name: studentData.name.trim(),
       email: studentData.email.toLowerCase().trim(),
-      password: defaultPassword, // Required by User model
-      role: 'student', // Required for discriminator
+      password: hashedPassword, // Store hashed password
+      role: 'student',
       university: user.university,
       
       // Verification fields (manually added students are pre-verified)
-      isVerified: false, // Email auto-verified
-      isUniVerified: true, // University auto-verified
+      isVerified: false, // Will be set to true on first login
+      isUniVerified: true, // University pre-verified
       isActive: true,
       isBlocked: false,
       
@@ -110,7 +118,7 @@ export async function POST(request) {
       // Academic info
       cgpa: studentData.cgpa ? parseFloat(studentData.cgpa) : undefined,
       
-      // Skills & Interests (if provided)
+      // Skills & Interests
       skills: studentData.skills || [],
       interests: studentData.interests || [],
       
@@ -126,19 +134,19 @@ export async function POST(request) {
     await newStudent.save();
     console.log('Student saved to database:', newStudent._id);
 
-    // Send welcome email to student
+    // ✅ Send welcome email with PLAIN password
     try {
       const emailResult = await sendStudentWelcomeEmail(
         newStudent.email,
         newStudent.name,
         newStudent.rollNo,
         newStudent.department,
-        user.universityName || 'Your University'
+        user.universityName || 'Your University',
+        plainPassword // Send plain password, not hashed
       );
       
       if (emailResult?.success) {
         console.log('Welcome email sent successfully to:', newStudent.email);
-        // Mark email as sent using instance method
         await newStudent.markEmailSent();
       } else {
         console.error('Failed to send welcome email:', emailResult?.error);
@@ -164,13 +172,14 @@ export async function POST(request) {
         isUniVerified: newStudent.isUniVerified,
         isActive: newStudent.isActive,
         createdAt: newStudent.createdAt
-      }
+      },
+      // Include generated password in response for admin reference
+      temporaryPassword: plainPassword
     }, { status: 201 });
 
   } catch (error) {
     console.error('Manual student add error:', error);
     
-    // Handle duplicate key errors
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern)[0];
       return NextResponse.json(
@@ -179,7 +188,6 @@ export async function POST(request) {
       );
     }
     
-    // Handle validation errors
     if (error.name === 'ValidationError') {
       const validationErrors = Object.values(error.errors).map(err => err.message);
       return NextResponse.json(

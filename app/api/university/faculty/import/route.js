@@ -3,8 +3,8 @@ import connectDB from '../../../../../lib/mongoose';
 import Faculty from '../../../../../models/Faculty';
 import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
 import { sendFacultyWelcomeEmail } from '../../../../../lib/email';
+import { generateFacultyPassword } from '../../../../../lib/passwordGenerator';
 import * as XLSX from 'xlsx';
-
 
 export async function POST(request) {
   try {
@@ -112,11 +112,9 @@ export async function POST(request) {
       );
     }
 
-    // Generate default password for imported faculty
-    const defaultPassword = await hashPassword('AlumConnect@2024');
-
     // Process data
     const facultyToImport = [];
+    const passwordMap = new Map(); // ✅ Store plain passwords for email
     const errors = [];
     const duplicateEmails = [];
 
@@ -125,25 +123,52 @@ export async function POST(request) {
       const rowNumber = i + 2; // Excel/CSV row number (accounting for header)
 
       try {
+        // Get faculty details first
+        const facultyName = getColumnValue(row, ['name', 'full name', 'faculty name']);
+        const facultyEmail = getColumnValue(row, ['email', 'email address', 'mail'])?.toLowerCase();
+        const facultyDepartment = getColumnValue(row, ['department', 'dept', 'faculty']);
+        const facultyDesignation = getColumnValue(row, ['designation', 'position', 'title', 'rank']);
+        const facultyEmployeeId = getColumnValue(row, ['employeeid', 'employee_id', 'employee id', 'id', 'emp id'])?.toString().toUpperCase();
+
+        // Validate required fields before generating password
+        if (!facultyName || !facultyEmail || !facultyDepartment || !facultyDesignation) {
+          console.log(`Row ${rowNumber} missing required fields`);
+          errors.push(`Row ${rowNumber}: Missing required fields (name: ${facultyName || 'missing'}, email: ${facultyEmail || 'missing'}, department: ${facultyDepartment || 'missing'}, designation: ${facultyDesignation || 'missing'})`);
+          continue;
+        }
+
+        // ✅ Generate unique password for this faculty
+        const plainPassword = generateFacultyPassword(
+          facultyName,
+          facultyDepartment,
+          facultyEmployeeId
+        );
+        
+        // ✅ Hash password for database
+        const hashedPassword = await hashPassword(plainPassword);
+        
+        // ✅ Store plain password for email sending
+        passwordMap.set(facultyEmail, plainPassword);
+
         // Map columns (case-insensitive and flexible)
         const facultyData = {
           // Base User fields (required)
-          name: getColumnValue(row, ['name', 'full name', 'faculty name']),
-          email: getColumnValue(row, ['email', 'email address', 'mail'])?.toLowerCase(),
-          password: defaultPassword, // Required by User model
-          role: 'faculty', // Required for discriminator
+          name: facultyName,
+          email: facultyEmail,
+          password: hashedPassword, // ✅ Store hashed password
+          role: 'faculty',
           university: user.university,
           
           // Verification fields (imported faculty are pre-verified)
-          isVerified: false, // Email auto-verified
+          isVerified: false, // Will be set to true on first login
           isUniVerified: true, // University auto-verified
           isActive: true,
           isBlocked: false,
           
           // Faculty-specific fields
-          employeeId: getColumnValue(row, ['employeeid', 'employee_id', 'employee id', 'id', 'emp id'])?.toString().toUpperCase(),
-          department: getColumnValue(row, ['department', 'dept', 'faculty']),
-          designation: getColumnValue(row, ['designation', 'position', 'title', 'rank']),
+          employeeId: facultyEmployeeId,
+          department: facultyDepartment,
+          designation: facultyDesignation,
           qualification: getColumnValue(row, ['qualification', 'degree', 'education']),
           specialization: getColumnValue(row, ['specialization', 'specialty', 'area of expertise']),
           experienceYears: parseInt(getColumnValue(row, ['experience', 'experienceyears', 'experience_years', 'years of experience'])) || undefined,
@@ -225,15 +250,9 @@ export async function POST(request) {
           name: facultyData.name,
           email: facultyData.email,
           department: facultyData.department,
-          designation: facultyData.designation
+          designation: facultyData.designation,
+          password: plainPassword // Log for debugging
         });
-
-        // Validate required fields
-        if (!facultyData.name || !facultyData.email || !facultyData.department || !facultyData.designation) {
-          console.log(`Row ${rowNumber} missing required fields`);
-          errors.push(`Row ${rowNumber}: Missing required fields (name: ${facultyData.name || 'missing'}, email: ${facultyData.email || 'missing'}, department: ${facultyData.department || 'missing'}, designation: ${facultyData.designation || 'missing'})`);
-          continue;
-        }
 
         // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -249,7 +268,7 @@ export async function POST(request) {
           continue;
         }
 
-        // Check if faculty already exists in database (using unified User collection)
+        // Check if faculty already exists in database
         const existingFaculty = await Faculty.findOne({
           email: facultyData.email,
           university: user.university,
@@ -280,7 +299,7 @@ export async function POST(request) {
             validFaculty: facultyToImport.length,
             errorCount: errors.length
           },
-          errors: errors.slice(0, 10) // Show first 10 errors
+          errors: errors.slice(0, 10)
         },
         { status: 400 }
       );
@@ -291,15 +310,19 @@ export async function POST(request) {
     const importedFaculty = await Faculty.insertMany(facultyToImport);
     console.log(`Successfully imported ${importedFaculty.length} faculty`);
 
-    // Send welcome emails to all imported faculty
+    // ✅ Send welcome emails with PLAIN passwords
     const emailPromises = importedFaculty.map(async (faculty) => {
       try {
+        // ✅ Get plain password from map
+        const plainPassword = passwordMap.get(faculty.email);
+        
         const emailResult = await sendFacultyWelcomeEmail(
           faculty.email,
           faculty.name,
           faculty.department,
           faculty.designation,
-          user.universityName || 'Your University'
+          user.universityName || 'Your University',
+          plainPassword // ✅ Send plain password
         );
         
         // Mark email as sent
@@ -326,7 +349,7 @@ export async function POST(request) {
         errors: errors.length,
         emailsSent,
         emailErrors: emailResults.filter(r => !r.success).length,
-        defaultPassword: 'AlumConnect@2024' // Inform admin about default password
+        passwordFormat: 'FirstName@EmployeeID or FirstName@DeptCode (e.g., John@EMP123 or John@CSE24)' // ✅ Inform admin
       },
       importedFaculty: importedFaculty.map(f => ({
         id: f._id,
@@ -357,7 +380,6 @@ export async function POST(request) {
     );
   }
 }
-
 
 // Helper function to get column value (case-insensitive and flexible)
 function getColumnValue(row, columnNames) {

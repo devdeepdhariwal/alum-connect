@@ -3,6 +3,7 @@ import connectDB from '../../../../../lib/mongoose';
 import Student from '../../../../../models/Student';
 import { getUserFromToken, hashPassword } from '../../../../../lib/auth';
 import { sendStudentWelcomeEmail } from '../../../../../lib/email';
+import { generateStudentPassword } from '../../../../../lib/passwordGenerator';
 import * as XLSX from 'xlsx';
 
 
@@ -112,11 +113,9 @@ export async function POST(request) {
       );
     }
 
-    // Generate default password for imported students
-    const defaultPassword = await hashPassword('AlumConnect@2024');
-
     // Process data
     const studentsToImport = [];
+    const passwordMap = new Map(); // ✅ Store plain passwords for email
     const errors = [];
     const duplicateEmails = [];
 
@@ -125,23 +124,48 @@ export async function POST(request) {
       const rowNumber = i + 2; // Excel/CSV row number (accounting for header)
 
       try {
+        // Get student name and roll number first
+        const studentName = getColumnValue(row, 'name');
+        const studentRollNo = getColumnValue(row, ['rollno', 'roll_no', 'rollnumber', 'roll', 'roll no'])?.toString().toUpperCase();
+        const studentEmail = getColumnValue(row, 'email')?.toLowerCase();
+
+        // Validate required fields before generating password
+        if (!studentName || !studentEmail || !studentRollNo) {
+          console.log(`Row ${rowNumber} missing required fields:`, {
+            name: !!studentName,
+            email: !!studentEmail,
+            rollNo: !!studentRollNo
+          });
+          errors.push(`Row ${rowNumber}: Missing required fields (name: ${studentName || 'missing'}, email: ${studentEmail || 'missing'}, rollNo: ${studentRollNo || 'missing'})`);
+          continue;
+        }
+
+        // ✅ Generate unique password for this student
+        const plainPassword = generateStudentPassword(studentName, studentRollNo);
+        
+        // ✅ Hash password for database
+        const hashedPassword = await hashPassword(plainPassword);
+        
+        // ✅ Store plain password for email sending
+        passwordMap.set(studentEmail, plainPassword);
+
         // Map columns (case-insensitive)
         const studentData = {
           // Base User fields (required)
-          name: getColumnValue(row, 'name'),
-          email: getColumnValue(row, 'email')?.toLowerCase(),
-          password: defaultPassword, // Required by User model
-          role: 'student', // Required for discriminator
+          name: studentName,
+          email: studentEmail,
+          password: hashedPassword, // ✅ Store hashed password
+          role: 'student',
           university: user.university,
           
           // Verification fields (imported students are pre-verified)
-          isVerified: false, // Email auto-verified
+          isVerified: false, // Will be set to true on first login
           isUniVerified: true, // University auto-verified
           isActive: true,
           isBlocked: false,
           
           // Student-specific fields
-          rollNo: getColumnValue(row, ['rollno', 'roll_no', 'rollnumber', 'roll', 'roll no'])?.toString().toUpperCase(),
+          rollNo: studentRollNo,
           department: getColumnValue(row, 'department') || 'General',
           year: parseInt(getColumnValue(row, 'year')) || 1,
           semester: parseInt(getColumnValue(row, 'semester')) || undefined,
@@ -154,9 +178,9 @@ export async function POST(request) {
           // Academic info
           cgpa: parseFloat(getColumnValue(row, 'cgpa')) || undefined,
           
-          // Skills & Interests (if provided as comma-separated)
-          skills: getColumnValue(row, 'skills')?.split(',').map(s => s.trim()) || [],
-          interests: getColumnValue(row, 'interests')?.split(',').map(i => i.trim()) || [],
+          // Skills & Interests
+          skills: getColumnValue(row, 'skills')?.split(',').map(s => s.trim()).filter(s => s) || [],
+          interests: getColumnValue(row, 'interests')?.split(',').map(i => i.trim()).filter(i => i) || [],
           
           // Import tracking
           importedFrom: 'excel',
@@ -178,19 +202,9 @@ export async function POST(request) {
         console.log(`Processing row ${rowNumber}:`, {
           name: studentData.name,
           email: studentData.email,
-          rollNo: studentData.rollNo
+          rollNo: studentData.rollNo,
+          password: plainPassword // Log for debugging
         });
-
-        // Validate required fields
-        if (!studentData.name || !studentData.email || !studentData.rollNo) {
-          console.log(`Row ${rowNumber} missing required fields:`, {
-            name: !!studentData.name,
-            email: !!studentData.email,
-            rollNo: !!studentData.rollNo
-          });
-          errors.push(`Row ${rowNumber}: Missing required fields (name: ${studentData.name || 'missing'}, email: ${studentData.email || 'missing'}, rollNo: ${studentData.rollNo || 'missing'})`);
-          continue;
-        }
 
         // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -212,7 +226,7 @@ export async function POST(request) {
           continue;
         }
 
-        // Check if student already exists in database (using unified User collection)
+        // Check if student already exists in database
         const existingStudent = await Student.findOne({
           $or: [
             { email: studentData.email, university: user.university },
@@ -245,7 +259,7 @@ export async function POST(request) {
             validStudents: studentsToImport.length,
             errorCount: errors.length
           },
-          errors: errors.slice(0, 10) // Show first 10 errors
+          errors: errors.slice(0, 10)
         },
         { status: 400 }
       );
@@ -256,15 +270,19 @@ export async function POST(request) {
     const importedStudents = await Student.insertMany(studentsToImport);
     console.log(`Successfully imported ${importedStudents.length} students`);
 
-    // Send welcome emails to all imported students
+    // ✅ Send welcome emails with PLAIN passwords
     const emailPromises = importedStudents.map(async (student) => {
       try {
+        // ✅ Get plain password from map
+        const plainPassword = passwordMap.get(student.email);
+        
         const emailResult = await sendStudentWelcomeEmail(
           student.email,
           student.name,
           student.rollNo,
           student.department,
-          user.universityName || 'Your University'
+          user.universityName || 'Your University',
+          plainPassword // ✅ Send plain password
         );
         
         // Mark email as sent
@@ -291,7 +309,7 @@ export async function POST(request) {
         errors: errors.length,
         emailsSent,
         emailErrors: emailResults.filter(r => !r.success).length,
-        defaultPassword: 'AlumConnect@2024' // Inform admin about default password
+        passwordFormat: 'FirstName@RollNo (e.g., John@21CS001)' // ✅ Inform admin about password format
       },
       importedStudents: importedStudents.map(s => ({
         id: s._id,
@@ -325,7 +343,6 @@ export async function POST(request) {
 
 
 // Helper function to get column value (case-insensitive)
-// FIXED: Better column matching with exact match priority
 function getColumnValue(row, columnNames) {
   if (typeof columnNames === 'string') {
     columnNames = [columnNames];
@@ -359,4 +376,3 @@ function getColumnValue(row, columnNames) {
   
   return null;
 }
-
